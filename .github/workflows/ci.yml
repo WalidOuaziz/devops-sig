@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_API: ghcr.io/${{ github.repository }}/geo-api
+  IMAGE_FRONTEND: ghcr.io/${{ github.repository }}/geo-frontend
+  IMAGE_CLI: ghcr.io/${{ github.repository }}/geo-cli
+
+jobs:
+  test-backend:
+    runs-on: ubuntu-latest
+    services:
+      postgis:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: siguser
+          POSTGRES_PASSWORD: sigpass
+          POSTGRES_DB: sigdb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install -r backend/api/requirements.txt
+          pip install pytest httpx pytest-asyncio
+
+      - name: Run backend tests
+        run: pytest backend/tests/ -v
+        env:
+          DATABASE_URL: postgresql://siguser:sigpass@localhost:5432/sigdb
+
+  test-cli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CLI
+        run: pip install -e cli/
+
+      - name: Run CLI tests
+        run: python -m pytest cli/tests/ -v
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install linters
+        run: |
+          pip install ruff black
+
+      - name: Lint backend
+        run: ruff check backend/ --ignore=E501,F821
+
+      - name: Lint CLI
+        run: ruff check cli/ --ignore=E501
+
+  docker-build:
+    runs-on: ubuntu-latest
+    needs: [test-backend, test-cli, lint]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend/api
+          push: true
+          tags: ${{ env.IMAGE_API }}:${{ github.sha }}, ${{ env.IMAGE_API }}:latest
+
+      - name: Build and push Frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          tags: ${{ env.IMAGE_FRONTEND }}:${{ github.sha }}, ${{ env.IMAGE_FRONTEND }}:latest
+
+      - name: Build and push CLI image
+        uses: docker/build-push-action@v6
+        with:
+          context: cli
+          push: true
+          tags: ${{ env.IMAGE_CLI }}:${{ github.sha }}, ${{ env.IMAGE_CLI }}:latest
+
+  terraform-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.0
+
+      - name: Terraform Init
+        run: terraform init -backend=false
+        working-directory: infrastructure/terraform
+
+      - name: Terraform Validate
+        run: terraform validate
+        working-directory: infrastructure/terraform

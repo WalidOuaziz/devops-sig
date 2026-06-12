@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: geo-api
+  labels:
+    app: geo-api
+    component: backend
+    project: sig-cloud-devops
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: geo-api
+  template:
+    metadata:
+      labels:
+        app: geo-api
+        component: backend
+    spec:
+      containers:
+        - name: geo-api
+          image: ghcr.io/your-org/geo-api:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: postgis-secret
+                  key: database-url
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: geo-frontend
+  labels:
+    app: geo-frontend
+    component: frontend
+    project: sig-cloud-devops
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: geo-frontend
+  template:
+    metadata:
+      labels:
+        app: geo-frontend
+        component: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: ghcr.io/your-org/geo-frontend:latest
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"

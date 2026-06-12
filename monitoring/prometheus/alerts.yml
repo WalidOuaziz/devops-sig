@@ -1,0 +1,18 @@
+groups:
+  - name: geo-api-alerts
+    rules:
+      - alert: HighRequestRate
+        expr: rate(http_requests_total[5m]) > 100
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High request rate on GeoAPI"
+
+      - alert: ApiDown
+        expr: up{job="geo-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GeoAPI is down"

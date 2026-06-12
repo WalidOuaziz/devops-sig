@@ -1,0 +1,57 @@
+services:
+  postgis:
+    image: postgis/postgis:16-3.4
+    container_name: sig-postgis
+    environment:
+      POSTGRES_USER: siguser
+      POSTGRES_PASSWORD: sigpass
+      POSTGRES_DB: sigdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgis_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U siguser -d sigdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  geo-api:
+    build:
+      context: backend/api
+      dockerfile: Dockerfile
+    container_name: sig-api
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://siguser:sigpass@postgis:5432/sigdb
+    depends_on:
+      postgis:
+        condition: service_healthy
+    volumes:
+      - ./backend/api:/app
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  geo-frontend:
+    build:
+      context: frontend
+      dockerfile: Dockerfile
+    container_name: sig-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - geo-api
+
+  geo-cli:
+    build:
+      context: cli
+      dockerfile: Dockerfile
+    container_name: sig-cli
+    profiles:
+      - cli
+    entrypoint: geo-cli
+    depends_on:
+      - geo-api
+
+volumes:
+  postgis_data:

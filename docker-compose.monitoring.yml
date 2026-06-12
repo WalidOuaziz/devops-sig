@@ -1,0 +1,37 @@
+services:
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: sig-prometheus
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus
+    ports:
+      - "9090:9090"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    depends_on:
+      - geo-api
+
+  grafana:
+    image: grafana/grafana:11.2.2
+    container_name: sig-grafana
+    volumes:
+      - ./monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_INSTALL_PLUGINS: grafana-piechart-panel
+    depends_on:
+      - prometheus
+
+  postgis-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: sig-postgis-exporter
+    environment:
+      DATA_SOURCE_NAME: "postgresql://siguser:sigpass@postgis:5432/sigdb?sslmode=disable"
+    ports:
+      - "9187:9187"
+    depends_on:
+      - postgis

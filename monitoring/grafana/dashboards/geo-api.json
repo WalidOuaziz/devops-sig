@@ -1,0 +1,26 @@
+{
+  "title": "GeoAPI Dashboard",
+  "tags": ["geo", "api", "sig"],
+  "timezone": "browser",
+  "panels": [
+    {
+      "title": "HTTP Requests Rate",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "rate(http_requests_total[5m])",
+          "legendFormat": "{{method}} {{endpoint}}"
+        }
+      ]
+    },
+    {
+      "title": "API Health",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "up{job=\"geo-api\"}"
+        }
+      ]
+    }
+  ]
+}

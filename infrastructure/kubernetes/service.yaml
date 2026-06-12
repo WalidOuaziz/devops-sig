@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: geo-api-service
+  labels:
+    app: geo-api
+    project: sig-cloud-devops
+spec:
+  selector:
+    app: geo-api
+  ports:
+    - port: 8000
+      targetPort: 8000
+      protocol: TCP
+      name: http
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: geo-frontend-service
+  labels:
+    app: geo-frontend
+    project: sig-cloud-devops
+spec:
+  selector:
+    app: geo-frontend
+  ports:
+    - port: 80
+      targetPort: 80
+      protocol: TCP
+      name: http
+  type: LoadBalancer
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: geo-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  rules:
+    - host: geo.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: geo-api-service
+                port:
+                  number: 8000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: geo-frontend-service
+                port:
+                  number: 80
